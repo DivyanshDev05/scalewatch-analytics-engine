@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # 1. The Database Layer (Upgraded to Postgres 16)
+  postgres:
+    image: postgres:16-alpine
+    container_name: scalewatch-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dev_user
+      POSTGRES_PASSWORD: dev_password
+      POSTGRES_DB: scalewatch_analytics
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # 2. The Fast Caching/Rate-Limiting Layer (Updated to Production Standard LTS)
+  redis:
+    image: redis:7.2-alpine
+    container_name: scalewatch-cache
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  # 3. The Backend Engine (Java Spring Boot - Java 17 LTS)
+  backend:
+    image: eclipse-temurin:17-jdk-alpine
+    container_name: scalewatch-backend
+    volumes:
+      - ./backend:/app
+    working_dir: /app
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/scalewatch_analytics
+      - SPRING_DATASOURCE_USERNAME=dev_user
+      - SPRING_DATASOURCE_PASSWORD=dev_password
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+    depends_on:
+      - postgres
+      - redis
+    command: "./mvnw spring-boot:run -Dspring-boot.run.fork=true"
+
+  # 4. The Frontend Dashboard (ReactJS via Vite - Upgraded to Node 24)
+  frontend:
+    image: node:24-alpine
+    container_name: scalewatch-frontend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # <-- This prevents the host machine's node_modules from overriding the container
+    working_dir: /app
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm run dev" # <-- Ensures the musl binary gets installed inside the container volume
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
