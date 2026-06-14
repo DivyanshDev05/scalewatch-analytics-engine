@@ -36,11 +36,7 @@ public class MetricsController {
         dashboardData.put("statusCodes", statusCodes);
 
         // 2. Fetch the last 10 historical records from the durable Postgres layer
-        // We grab everything, but for a true production dashboard, we will eventually add pagination/sorting
-        List<MetricLog> recentLogs = postgresRepository.findAll();
-
-        // Just grab the top 10 recent items for the UI stream
-        List<MetricLog> limitedLogs = recentLogs.stream().skip(Math.max(0, recentLogs.size()-10)).toList();
+        List<MetricLog> limitedLogs = postgresRepository.findTop10OrderByIdDesc();
 
         dashboardData.put("recentLogs", limitedLogs);
 
